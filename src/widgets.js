@@ -1,169 +1,228 @@
 // -----------------------------------------------------------------------------
-// Dashboard widgets (SDK v0.14+, Gladys 5.1+).
+// Dashboard widget (manifest `widgets`, Gladys 5.1+): `channels`.
 //
-// A widget puts the integration's own data on the Gladys dashboard without a
-// dedicated core widget. The manifest `widgets` field declares its identity
-// (key, label, icon, optional per-instance `settings`); at runtime the
-// integration returns a DECLARATIVE content — `text`, `value`, `gauge`,
-// `status`, `chart`, `card-list`, `image`, `button` — that the core renders
-// with its own theme, dark mode and translations. No HTML, no CSS.
+// The use case: a glance at the meters and sensors of Volkszähler, and at the
+// channels that stopped (vzlogger down, an optical reader fallen off the
+// meter), something the device tiles of Gladys never say.
 //
-// Each entry of WIDGETS is keyed by the widget `key` and exposes:
-//   - get(gladys, { settings, language, units, config }): the content,
-//     registered by index.js with `gladys.onWidgetGet(key, ...)`;
-//   - action(gladys, { actionKey, params, settings, config }) (optional): a
-//     tapped `button` carrying an `action`, registered with
-//     `gladys.onWidgetAction`.
+//   - No device chosen: two tiles (channels updating, channels stopped), then
+//     one row per channel with its value, orange when it stopped.
+//   - A device chosen: its current value and meter reading as live tiles
+//     (bound to the device features, they follow the states without a
+//     refresh), the consumption of the day, and a freshness row.
 //
-// Check your contents in the tests with `validateWidgetContent` (exported by
-// the SDK, see test/widgets.test.js), or run with DEBUG=gladys-integration-sdk
-// to have the SDK log every violation of the vocabulary and the budget.
+// The optional blocks (consumption of the day, freshness row) can be hidden
+// with the `show` setting. Budget (8 components, 2 texts): at most three
+// tiles and one status list of eight rows, or one text.
 // -----------------------------------------------------------------------------
 
-import {
-  createLogger,
-  DEVICE_FEATURE_CATEGORIES,
-  DEVICE_TRANSPORTS,
-  WIDGET_COLORS,
-} from '@gladysassistant/integration-sdk';
-import { identifyDevice } from './devices/index.js';
-import { weatherStation } from './devices/weatherStation.js';
-import { plug } from './devices/plug.js';
-import { light } from './devices/light.js';
+import { WIDGET_COLORS } from '@gladysassistant/integration-sdk';
+import { FEATURES, deviceIds, displayUnit } from './devices.js';
+import { WIDGET_KEY, periodRange } from './hub.js';
+import { ERROR_KINDS } from './vz/client.js';
+import { formatAge, formatNumber, labelled, pick } from './texts.js';
 
-const logger = createLogger({ name: 'widgets' });
+export const MAX_ROWS = 8;
 
-// Widget key, as declared in the manifest `widgets` field.
-export const DEMO_STATUS_WIDGET = 'demo_status';
+// Blocks of a device view that the `show` setting can hide.
+export const BLOCKS = Object.freeze(['today', 'status']);
 
-// Keys of the `button` actions the demo_status content declares.
-const DEMO_STATUS_ACTIONS = { IDENTIFY_LIGHT: 'identify_light' };
+// The consumption of the day of a device, kept this long between two widget reads.
+const TODAY_TTL_MS = 60_000;
 
-// How the plug transport reads in the status list.
-const TRANSPORT_STATUS = {
-  [DEVICE_TRANSPORTS.LOCAL]: { value: { en: 'Local', fr: 'Locale' }, color: WIDGET_COLORS.SUCCESS },
-  [DEVICE_TRANSPORTS.CLOUD]: { value: { en: 'Cloud', fr: 'Cloud' }, color: WIDGET_COLORS.INFO },
-  [DEVICE_TRANSPORTS.UNREACHABLE]: {
-    value: { en: 'Unreachable', fr: 'Injoignable' },
-    color: WIDGET_COLORS.DANGER,
+export const TEXT = {
+  noServer: {
+    en: 'No Volkszähler channel yet: enter the address of the middleware in the configuration.',
+    fr: "Aucun canal Volkszähler pour l'instant : saisissez l'adresse du middleware dans la configuration.",
+    de: 'Noch kein Volkszähler-Kanal: Gib die Adresse der Middleware in der Konfiguration ein.',
+    es: 'Aún no hay ningún canal Volkszähler: introduzca la dirección del middleware en la configuración.',
+  },
+  gone: {
+    en: 'This channel is no longer read from Volkszähler (UUID removed or deleted).',
+    fr: "Ce canal n'est plus lu dans Volkszähler (UUID retiré ou supprimé).",
+    de: 'Dieser Kanal wird nicht mehr aus Volkszähler gelesen (UUID entfernt oder gelöscht).',
+    es: 'Este canal ya no se lee de Volkszähler (UUID quitado o eliminado).',
+  },
+  updating: { en: 'Updating', fr: 'À jour', de: 'Aktuell', es: 'Activos' },
+  stopped: { en: 'Stopped', fr: 'Arrêtés', de: 'Gestoppt', es: 'Detenidos' },
+  today: { en: 'Today', fr: "Aujourd'hui", de: 'Heute', es: 'Hoy' },
+  value: { en: 'Now', fr: 'Actuel', de: 'Aktuell', es: 'Actual' },
+  total: { en: 'Meter', fr: 'Index', de: 'Zählerstand', es: 'Contador' },
+  stoppedFor: { en: 'stopped', fr: 'arrêté', de: 'gestoppt', es: 'detenido' },
+  updated: { en: 'updated', fr: 'mis à jour', de: 'aktualisiert', es: 'actualizado' },
+  ago: { en: 'ago', fr: 'il y a', de: 'vor', es: 'hace' },
+  noValue: { en: 'No value yet', fr: 'Aucune valeur', de: 'Noch kein Wert', es: 'Sin valor' },
+  unreachable: {
+    en: 'Volkszähler unreachable',
+    fr: 'Volkszähler injoignable',
+    de: 'Volkszähler nicht erreichbar',
+    es: 'Volkszähler inaccesible',
+  },
+  notFound: {
+    en: 'No middleware at this address',
+    fr: "Pas de middleware à l'adresse",
+    de: 'Keine Middleware unter der Adresse',
+    es: 'Sin middleware en la dirección',
   },
 };
 
-// A live tile references a feature by its external_id: read it from the
-// discovery payload itself, so the widget and the device never disagree.
-function featureExternalId(gladys, config, blueprint, category) {
-  const device = blueprint.buildDevice(gladys, config);
-  return device.features.find((feature) => feature.category === category).external_id;
+const text = (key, language) => pick(TEXT[key], language);
+
+/** "updated 3 min ago", in the word order of each language. */
+function age(ms, language) {
+  const duration = formatAge(ms, language);
+  return language === 'en'
+    ? `${text('updated', language)} ${duration} ${text('ago', language)}`
+    : `${text('updated', language)} ${text('ago', language)} ${duration}`;
 }
 
-function plugConnectionStatus(gladys, config) {
-  const { transport, degraded } = plug.transport(gladys, config);
-  const { value, color } = TRANSPORT_STATUS[transport];
-  if (degraded) {
-    return {
-      value: { en: `${value.en} (degraded mode)`, fr: `${value.fr} (mode dégradé)` },
-      color: WIDGET_COLORS.WARNING,
-    };
+/** One row for a failing server: short enough for a status row (40). */
+function errorRow(kind, language) {
+  return {
+    label: 'Volkszähler',
+    value: text(kind === ERROR_KINDS.UNREACHABLE ? 'unreachable' : 'notFound', language),
+    color: WIDGET_COLORS.DANGER,
+  };
+}
+
+/** The value of a view as a row text: "1,234.5 W", "stopped: 3 h", "No value yet". */
+function rowValue(view, language) {
+  if (view.stale) {
+    return labelled(text('stoppedFor', language), formatAge(view.ageMs, language), language);
   }
-  return { value, color };
+  if (view.value === null) {
+    return text('noValue', language);
+  }
+  const unit = displayUnit(view.channel);
+  return `${formatNumber(view.value, language, 2)}${unit ? ` ${unit}` : ''}`.slice(0, 40);
+}
+
+function overview(hub, language) {
+  const views = hub.channels.map((channel) => hub.view(channel));
+  const stopped = views.filter((view) => view.stale).length;
+  const valued = views.filter((view) => view.value !== null).length;
+  const components = [
+    {
+      type: 'value',
+      value: valued - stopped,
+      label: text('updating', language),
+      icon: 'activity',
+      color: WIDGET_COLORS.SUCCESS,
+    },
+    {
+      type: 'value',
+      value: stopped,
+      label: text('stopped', language),
+      icon: 'alert-triangle',
+      color: stopped ? WIDGET_COLORS.WARNING : WIDGET_COLORS.NEUTRAL,
+    },
+  ];
+  const rows = hub.error ? [errorRow(hub.error.kind, language)] : [];
+  // The stopped channels first: they are the reason to look.
+  const ordered = [...views.filter((view) => view.stale), ...views.filter((view) => !view.stale)];
+  for (const view of ordered.slice(0, MAX_ROWS - rows.length)) {
+    rows.push({
+      label: view.name.slice(0, 40),
+      value: rowValue(view, language),
+      color: view.stale ? WIDGET_COLORS.WARNING : WIDGET_COLORS.SUCCESS,
+    });
+  }
+  if (rows.length) {
+    components.push({ type: 'status', items: rows });
+  }
+  return components;
+}
+
+async function deviceContent(hub, view, language, show) {
+  const ids = deviceIds(hub.gladys, view.channel.uuid);
+  const components = [
+    {
+      type: 'value',
+      label: text('value', language),
+      device_feature: ids.feature(FEATURES.VALUE),
+    },
+  ];
+  if (view.total !== null) {
+    components.push({
+      type: 'value',
+      label: text('total', language),
+      device_feature: ids.feature(FEATURES.TOTAL),
+    });
+  }
+  if (show.includes('today') && view.channel.consumption) {
+    const today = await todayConsumption(hub, view.channel);
+    if (today) {
+      components.push({
+        type: 'value',
+        label: text('today', language),
+        value: today.value,
+        unit: today.unit,
+        icon: 'bar-chart-2',
+      });
+    }
+  }
+  if (show.includes('status') || hub.error) {
+    const rows = hub.error ? [errorRow(hub.error.kind, language)] : [];
+    rows.push({
+      label: view.name.slice(0, 40),
+      value:
+        view.stale || view.ageMs === null
+          ? rowValue(view, language)
+          : age(view.ageMs, language).slice(0, 40),
+      color: view.stale ? WIDGET_COLORS.WARNING : WIDGET_COLORS.SUCCESS,
+    });
+    components.push({ type: 'status', items: rows });
+  }
+  return components;
+}
+
+/** The consumption since midnight, kept a minute; null when the middleware fails. */
+async function todayConsumption(hub, channel) {
+  hub.todayCache ??= new Map();
+  const cache = hub.todayCache;
+  const now = hub.now();
+  const cached = cache.get(channel.uuid);
+  if (cached && now - cached.at < TODAY_TTL_MS) {
+    return cached.result;
+  }
+  let result = null;
+  try {
+    const [from, to] = periodRange('today', now);
+    result = await hub.consumption(channel, from, to);
+  } catch (err) {
+    if (!err.kind) {
+      throw err;
+    }
+  }
+  cache.set(channel.uuid, { at: now, result });
+  return result;
+}
+
+/** The `show` setting: every block when not set. */
+function blocksOf(settings) {
+  return Array.isArray(settings.show) ? settings.show.filter((b) => BLOCKS.includes(b)) : BLOCKS;
 }
 
 export const WIDGETS = {
-  [DEMO_STATUS_WIDGET]: {
-    // `settings` holds the per-instance values of the declared `settings`
-    // (none here); `language` and `units` are those of the user viewing the
-    // dashboard, for the values you format yourself. Multi-language objects
-    // (`{ en, fr }`) are picked by the core, like everywhere else.
-    async get(gladys, { config }) {
-      logger.debug(`onWidgetGet <- ${DEMO_STATUS_WIDGET}`);
-      return {
-        // Reload policy: the computed parts below only change with the
-        // config, and index.js nudges the widget on every (re)connection and
-        // config update (see refreshWidgets) — the TTL is just a safety net.
-        ttl_seconds: 300,
-        components: [
-          // Device-bound tiles: LIVE, they follow the published states over
-          // the core's real-time path. No TTL, no nudge involved.
-          {
-            type: 'value',
-            label: { en: 'Temperature', fr: 'Température' },
-            icon: 'thermometer',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              weatherStation,
-              DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR,
-            ),
-          },
-          {
-            type: 'value',
-            label: { en: 'Office plug', fr: 'Prise du bureau' },
-            icon: 'zap',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              plug,
-              DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
-            ),
-          },
-          // Computed rows: what the integration knows that no device feature
-          // carries. Served from the core cache until the TTL or a nudge.
-          {
-            type: 'status',
-            items: [
-              {
-                label: { en: 'Plug connection', fr: 'Connexion de la prise' },
-                icon: 'wifi',
-                ...plugConnectionStatus(gladys, config),
-              },
-              {
-                label: { en: 'Observed location', fr: 'Position observée' },
-                icon: 'map-pin',
-                value: `${config.latitude.toFixed(2)}, ${config.longitude.toFixed(2)}`,
-                color: WIDGET_COLORS.NEUTRAL,
-              },
-            ],
-          },
-          // `params` are declared HERE and sent back as-is: the handler never
-          // receives user input (a dashboard can hang on a public wall).
-          {
-            type: 'button',
-            label: { en: 'Identify the light', fr: 'Identifier la lampe' },
-            icon: 'eye',
-            style: 'secondary',
-            action: {
-              key: DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT,
-              params: { device: light.deviceExternalId(gladys) },
-            },
-          },
-        ],
-      };
-    },
-
-    // Resolve an optional toast (string or multi-language object, ≤ 200
-    // characters). After a successful action the core drops the cached
-    // content and every open dashboard refetches it: no nudge needed.
-    async action(gladys, { actionKey, params, config }) {
-      logger.info(`onWidgetAction <- ${DEMO_STATUS_WIDGET}.${actionKey}`);
-      if (actionKey === DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT) {
-        return identifyDevice(gladys, params.device, config);
+  [WIDGET_KEY]: {
+    async get(hub, { settings = {}, language = 'en' } = {}) {
+      if (!hub.client || (hub.discoveredAt === 0 && !hub.error)) {
+        return {
+          ttl_seconds: 60,
+          components: [{ type: 'text', text: text('noServer', language) }],
+        };
       }
-      // Throwing acks the action as failed: the message reaches the user.
-      throw new Error(`Unknown widget action: ${actionKey}`);
+      if (settings.device) {
+        const channel = hub.channelOf(settings.device);
+        if (!channel) {
+          return { ttl_seconds: 60, components: [{ type: 'text', text: text('gone', language) }] };
+        }
+        return {
+          ttl_seconds: 60,
+          components: await deviceContent(hub, hub.view(channel), language, blocksOf(settings)),
+        };
+      }
+      return { ttl_seconds: 60, components: overview(hub, language) };
     },
   },
 };
-
-/**
- * Freshness nudge: ask the core to re-pull every widget NOW instead of
- * waiting for the content TTL. Call it when you KNOW a computed content
- * changed (here: the config, which drives the plug transport and the observed
- * location) — and after every (re)connection, since the nudges are
- * fire-and-forget: rate-limited core-side to 1 per 10 s per widget, dropped
- * silently while disconnected.
- */
-export function refreshWidgets(gladys) {
-  for (const key of Object.keys(WIDGETS)) {
-    gladys.requestWidgetRefresh(key);
-  }
-}

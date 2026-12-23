@@ -1,0 +1,24 @@
+{
+  "version": "0.3",
+  "entity": {
+    "uuid": "d7fd6ac7-ca5b-4ebd-b18d-30a2f764cb6f",
+    "type": "group",
+    "public": true,
+    "title": "Strom",
+    "children": [
+      {
+        "uuid": "78bec1cc-7e55-4616-a876-52f49fecc269",
+        "type": "electric meter",
+        "public": true,
+        "resolution": 1000,
+        "title": "Hausanschluss Bezug"
+      },
+      {
+        "uuid": "ac03b4d0-21bb-4284-bbf7-489c048d9934",
+        "type": "temperature",
+        "public": false,
+        "title": "Privat"
+      }
+    ]
+  }
+}

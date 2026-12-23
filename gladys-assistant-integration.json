@@ -1,177 +1,656 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Volkszähler",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Your Volkszähler meters in Gladys: power, readings for the energy tab, gas, water, temperatures.",
+    "fr": "Vos compteurs Volkszähler dans Gladys : puissance, index pour l'onglet énergie, gaz, eau…",
+    "de": "Deine Volkszähler-Zähler in Gladys: Leistung, Zählerstände für den Energie-Tab, Gas, Wasser …",
+    "es": "Sus contadores Volkszähler en Gladys: potencia, lecturas para la pestaña energía, gas, agua…"
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-volkszaehler:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-volkszaehler/main/cover.png",
+  "categories": ["energy"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your Volkszähler middleware",
+        "fr": "Votre middleware Volkszähler",
+        "de": "Deine Volkszähler-Middleware",
+        "es": "Su middleware Volkszähler"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "The integration reads the JSON API of the middleware, on your local network. Every channel becomes a device: add the ones you want from the Discover tab. Electric meters get a meter reading the energy tab of Gladys can use.",
+        "fr": "L'intégration lit l'API JSON du middleware, sur votre réseau local. Chaque canal devient un appareil : ajoutez ceux voulus depuis l'onglet Découverte. Les compteurs électriques ont un index utilisable par l'onglet énergie de Gladys.",
+        "de": "Die Integration liest die JSON-API der Middleware in deinem lokalen Netzwerk. Jeder Kanal wird ein Gerät: Füge die gewünschten im Tab „Entdecken“ hinzu. Stromzähler bekommen einen Zählerstand, den der Energie-Tab von Gladys nutzen kann.",
+        "es": "La integración lee la API JSON del middleware, en su red local. Cada canal se convierte en un dispositivo: añada los que quiera desde la pestaña Descubrir. Los contadores eléctricos tienen una lectura que la pestaña energía de Gladys puede usar."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-volkszaehler/blob/main/docs/en.md",
+          "label": {
+            "en": "Setup guide",
+            "fr": "Guide d'installation",
+            "de": "Installationsanleitung",
+            "es": "Guía de instalación"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "url",
+      "type": "string",
+      "label": {
+        "en": "Volkszähler address",
+        "fr": "Adresse de Volkszähler",
+        "de": "Volkszähler-Adresse",
+        "es": "Dirección de Volkszähler"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
+      "description": {
+        "en": "The address you open the Volkszähler frontend at, or its middleware (…/middleware.php). Port 8080 for the Docker image.",
+        "fr": "L'adresse à laquelle vous ouvrez Volkszähler, ou son middleware (…/middleware.php). Port 8080 pour l'image Docker.",
+        "de": "Die Adresse, unter der du Volkszähler öffnest, oder seine Middleware (…/middleware.php). Port 8080 beim Docker-Image.",
+        "es": "La dirección en la que abre Volkszähler, o su middleware (…/middleware.php). Puerto 8080 para la imagen Docker."
+      },
       "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "placeholder": {
+        "en": "http://192.168.1.20",
+        "fr": "http://192.168.1.20",
+        "de": "http://192.168.1.20",
+        "es": "http://192.168.1.20"
+      },
+      "default": ""
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "channels",
+      "type": "string",
+      "label": {
+        "en": "Channels to follow",
+        "fr": "Canaux à suivre",
+        "de": "Zu verfolgende Kanäle",
+        "es": "Canales que seguir"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "description": {
+        "en": "UUIDs of channels or groups, separated by commas (in the frontend: the channel details). Empty: every public channel.",
+        "fr": "UUID de canaux ou de groupes, séparés par des virgules (dans Volkszähler : détails du canal). Vide : tous les canaux publics.",
+        "de": "UUIDs von Kanälen oder Gruppen, durch Kommas getrennt (in Volkszähler: Kanaldetails). Leer: alle öffentlichen Kanäle.",
+        "es": "UUID de canales o grupos, separados por comas (en Volkszähler: detalles del canal). Vacío: todos los canales públicos."
+      },
       "required": false,
-      "default": "celsius",
+      "placeholder": {
+        "en": "e.g. 12345678-90ab-cdef-…",
+        "fr": "ex. 12345678-90ab-cdef-…",
+        "de": "z. B. 12345678-90ab-cdef-…",
+        "es": "p. ej. 12345678-90ab-cdef-…"
+      },
+      "default": ""
+    },
+    {
+      "key": "production",
+      "type": "string",
+      "label": {
+        "en": "Production channels",
+        "fr": "Canaux de production",
+        "de": "Erzeugungskanäle",
+        "es": "Canales de producción"
+      },
+      "description": {
+        "en": "UUIDs of the channels that measure a production (solar panels, grid feed-in): Gladys counts them as production, not consumption.",
+        "fr": "UUID des canaux qui mesurent une production (panneaux solaires, injection réseau) : Gladys les compte en production, pas en consommation.",
+        "de": "UUIDs der Kanäle, die eine Erzeugung messen (Solaranlage, Einspeisung): Gladys zählt sie als Erzeugung, nicht als Verbrauch.",
+        "es": "UUID de los canales que miden una producción (paneles solares, inyección a red): Gladys los cuenta como producción, no como consumo."
+      },
+      "required": false,
+      "placeholder": {
+        "en": "e.g. 12345678-90ab-cdef-…",
+        "fr": "ex. 12345678-90ab-cdef-…",
+        "de": "z. B. 12345678-90ab-cdef-…",
+        "es": "p. ej. 12345678-90ab-cdef-…"
+      },
+      "default": ""
+    },
+    {
+      "key": "poll_interval",
+      "type": "select",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle de rafraîchissement",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "One request per refresh for every channel.",
+        "fr": "Une requête par rafraîchissement pour tous les canaux.",
+        "de": "Eine Anfrage pro Aktualisierung für alle Kanäle.",
+        "es": "Una petición por actualización para todos los canales."
+      },
+      "required": false,
+      "default": "30",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "10",
+          "label": {
+            "en": "10 s",
+            "fr": "10 s",
+            "de": "10 s",
+            "es": "10 s"
+          }
+        },
+        {
+          "value": "30",
+          "label": {
+            "en": "30 s",
+            "fr": "30 s",
+            "de": "30 s",
+            "es": "30 s"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        },
+        {
+          "value": "300",
+          "label": {
+            "en": "5 minutes",
+            "fr": "5 minutes",
+            "de": "5 Minuten",
+            "es": "5 minutos"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "stale_after",
+      "type": "select",
+      "label": {
+        "en": "Channel stopped after",
+        "fr": "Canal arrêté après",
+        "de": "Kanal gestoppt nach",
+        "es": "Canal detenido tras"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "A channel without a new value for this long counts as stopped: its old value is no longer sent to Gladys, and the scene trigger fires. Pulse counters (S0, gas) never stop: no pulse means no consumption.",
+        "fr": "Un canal sans nouvelle valeur depuis ce délai est considéré comme arrêté : sa dernière valeur n'est plus envoyée à Gladys, et le déclencheur de scène se lance. Les compteurs à impulsions (S0, gaz) ne s'arrêtent jamais : sans impulsion, pas de consommation.",
+        "de": "Ein Kanal ohne neuen Wert seit dieser Dauer gilt als gestoppt: Sein alter Wert wird nicht mehr an Gladys gesendet, und der Szenenauslöser startet. Impulszähler (S0, Gas) stoppen nie: Kein Impuls heißt kein Verbrauch.",
+        "es": "Un canal sin valor nuevo durante este tiempo se considera detenido: su último valor ya no se envía a Gladys y se activa el disparador de escena. Los contadores de impulsos (S0, gas) nunca se detienen: sin impulso, no hay consumo."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "15",
+      "options": [
+        {
+          "value": "0",
+          "label": {
+            "en": "Never",
+            "fr": "Jamais",
+            "de": "Nie",
+            "es": "Nunca"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "en": "5 minutes",
+            "fr": "5 minutes",
+            "de": "5 Minuten",
+            "es": "5 minutos"
+          }
+        },
+        {
+          "value": "15",
+          "label": {
+            "en": "15 minutes",
+            "fr": "15 minutes",
+            "de": "15 Minuten",
+            "es": "15 minutos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "1 hour",
+            "fr": "1 heure",
+            "de": "1 Stunde",
+            "es": "1 hora"
+          }
+        },
+        {
+          "value": "360",
+          "label": {
+            "en": "6 hours",
+            "fr": "6 heures",
+            "de": "6 Stunden",
+            "es": "6 horas"
+          }
+        },
+        {
+          "value": "1440",
+          "label": {
+            "en": "1 day",
+            "fr": "1 jour",
+            "de": "1 Tag",
+            "es": "1 día"
+          }
+        }
+      ]
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the names and messages",
+        "fr": "Langue des noms et messages",
+        "de": "Sprache der Namen und Meldungen",
+        "es": "Idioma de los nombres y mensajes"
+      },
+      "description": {
+        "en": "Language of the feature names, the scene variables and the errors (Gladys does not tell an integration yours).",
+        "fr": "Langue des noms de fonctionnalités, des variables de scène et des erreurs (Gladys ne transmet pas la vôtre à une intégration).",
+        "de": "Sprache der Funktionsnamen, der Szenenvariablen und der Fehler (Gladys teilt einer Integration deine nicht mit).",
+        "es": "Idioma de los nombres de funciones, de las variables de escena y de los errores (Gladys no comunica el suyo a una integración)."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "channel_status_changed",
+      "label": {
+        "en": "Volkszähler channel stopped or back",
+        "fr": "Canal Volkszähler arrêté ou revenu",
+        "de": "Volkszähler-Kanal gestoppt oder zurück",
+        "es": "Canal Volkszähler detenido o de vuelta"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A channel got no new value for the configured delay (vzlogger or a reader stopped), or updates again.",
+        "fr": "Un canal n'a pas reçu de nouvelle valeur pendant le délai réglé (vzlogger ou un lecteur arrêté), ou se remet à jour.",
+        "de": "Ein Kanal hat in der eingestellten Zeit keinen neuen Wert erhalten (vzlogger oder Lesekopf aus), oder wird wieder aktualisiert.",
+        "es": "Un canal no recibió valores nuevos durante el plazo configurado (vzlogger o un lector parado), o vuelve a recibirlos."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Device",
+            "fr": "Appareil",
+            "de": "Gerät",
+            "es": "Dispositivo"
+          }
         },
         {
-          "key": "target",
+          "key": "status",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Change",
+            "fr": "Changement",
+            "de": "Änderung",
+            "es": "Cambio"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "stopped",
+              "label": {
+                "en": "Stopped",
+                "fr": "Arrêté",
+                "de": "Gestoppt",
+                "es": "Detenido"
+              }
+            },
+            {
+              "value": "resumed",
+              "label": {
+                "en": "Updating again",
+                "fr": "De nouveau à jour",
+                "de": "Wieder aktuell",
+                "es": "Activo de nuevo"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "channel_name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Channel",
+            "fr": "Canal",
+            "de": "Kanal",
+            "es": "Canal"
+          }
+        },
+        {
+          "key": "channel_uuid",
+          "type": "string",
+          "label": {
+            "en": "Channel UUID",
+            "fr": "UUID du canal",
+            "de": "Kanal-UUID",
+            "es": "UUID del canal"
+          }
+        },
+        {
+          "key": "status_label",
+          "type": "string",
+          "label": {
+            "en": "State",
+            "fr": "État",
+            "de": "Zustand",
+            "es": "Estado"
+          }
+        },
+        {
+          "key": "minutes",
+          "type": "number",
+          "label": {
+            "en": "Minutes since the last value",
+            "fr": "Minutes depuis la dernière valeur",
+            "de": "Minuten seit dem letzten Wert",
+            "es": "Minutos desde el último valor"
+          }
+        },
+        {
+          "key": "value",
+          "type": "number",
+          "label": {
+            "en": "Last value",
+            "fr": "Dernière valeur",
+            "de": "Letzter Wert",
+            "es": "Último valor"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "read_consumption",
+      "label": {
+        "en": "Read a Volkszähler consumption",
+        "fr": "Lire une consommation Volkszähler",
+        "de": "Einen Volkszähler-Verbrauch lesen",
+        "es": "Leer un consumo de Volkszähler"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Consumption of a meter over a period (kWh, m³ or litres), for the next actions of the scene.",
+        "fr": "Consommation d'un compteur sur une période (kWh, m³ ou litres), pour les actions suivantes de la scène.",
+        "de": "Verbrauch eines Zählers in einem Zeitraum (kWh, m³ oder Liter), für die nächsten Aktionen der Szene.",
+        "es": "Consumo de un contador en un periodo (kWh, m³ o litros), para las siguientes acciones de la escena."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Meter",
+            "fr": "Compteur",
+            "de": "Zähler",
+            "es": "Contador"
+          },
+          "required": true
+        },
+        {
+          "key": "period",
+          "type": "select",
+          "label": {
+            "en": "Period",
+            "fr": "Période",
+            "de": "Zeitraum",
+            "es": "Periodo"
+          },
+          "required": false,
+          "default": "today",
+          "options": [
+            {
+              "value": "today",
+              "label": {
+                "en": "Today",
+                "fr": "Aujourd'hui",
+                "de": "Heute",
+                "es": "Hoy"
+              }
+            },
+            {
+              "value": "yesterday",
+              "label": {
+                "en": "Yesterday",
+                "fr": "Hier",
+                "de": "Gestern",
+                "es": "Ayer"
+              }
+            },
+            {
+              "value": "this_month",
+              "label": {
+                "en": "This month",
+                "fr": "Ce mois-ci",
+                "de": "Dieser Monat",
+                "es": "Este mes"
+              }
+            },
+            {
+              "value": "last_month",
+              "label": {
+                "en": "Last month",
+                "fr": "Le mois dernier",
+                "de": "Letzter Monat",
+                "es": "El mes pasado"
+              }
+            },
+            {
+              "value": "this_year",
+              "label": {
+                "en": "This year",
+                "fr": "Cette année",
+                "de": "Dieses Jahr",
+                "es": "Este año"
+              }
+            }
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "key": "consumption",
+          "type": "number",
+          "label": {
+            "en": "Consumption",
+            "fr": "Consommation",
+            "de": "Verbrauch",
+            "es": "Consumo"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "string",
+          "label": {
+            "en": "Unit",
+            "fr": "Unité",
+            "de": "Einheit",
+            "es": "Unidad"
+          }
+        }
+      ]
+    },
+    {
+      "key": "add_value",
+      "label": {
+        "en": "Add a value to Volkszähler",
+        "fr": "Ajouter une valeur à Volkszähler",
+        "de": "Einen Wert zu Volkszähler hinzufügen",
+        "es": "Añadir un valor a Volkszähler"
+      },
+      "description": {
+        "en": "Adds a number to a channel, now: a Gladys value logged and graphed by Volkszähler.",
+        "fr": "Ajoute un nombre à un canal, maintenant : une valeur de Gladys enregistrée et tracée par Volkszähler.",
+        "de": "Fügt jetzt eine Zahl zu einem Kanal hinzu: ein Gladys-Wert, von Volkszähler gespeichert und gezeichnet.",
+        "es": "Añade un número a un canal, ahora: un valor de Gladys guardado y trazado por Volkszähler."
+      },
+      "timeout_seconds": 20,
+      "fields": [
+        {
+          "key": "channel",
+          "type": "string",
+          "label": {
+            "en": "Channel UUID",
+            "fr": "UUID du canal",
+            "de": "Kanal-UUID",
+            "es": "UUID del canal"
+          },
+          "required": true
+        },
+        {
+          "key": "value",
+          "type": "string",
+          "label": {
+            "en": "Value",
+            "fr": "Valeur",
+            "de": "Wert",
+            "es": "Valor"
+          },
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "sent",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Added",
+            "fr": "Ajoutée",
+            "de": "Hinzugefügt",
+            "es": "Añadido"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "channels",
+      "label": {
+        "en": "Volkszähler",
+        "fr": "Volkszähler",
+        "de": "Volkszähler",
+        "es": "Volkszähler"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Every channel at a glance, or one meter with its reading and the consumption of the day.",
+        "fr": "Tous les canaux d'un coup d'œil, ou un compteur avec son index et la consommation du jour.",
+        "de": "Alle Kanäle auf einen Blick, oder ein Zähler mit Zählerstand und Tagesverbrauch.",
+        "es": "Todos los canales de un vistazo, o un contador con su lectura y el consumo del día."
+      },
+      "icon": "zap",
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Device (empty: overview)",
+            "fr": "Appareil (vide : vue d'ensemble)",
+            "de": "Gerät (leer: Übersicht)",
+            "es": "Dispositivo (vacío: resumen)"
+          }
+        },
+        {
+          "key": "show",
+          "type": "multi_select",
+          "label": {
+            "en": "Blocks of a device",
+            "fr": "Blocs d'un appareil",
+            "de": "Blöcke eines Geräts",
+            "es": "Bloques de un dispositivo"
+          },
+          "required": false,
+          "default": ["today", "status"],
+          "options": [
+            {
+              "value": "today",
+              "label": {
+                "en": "Consumption of the day",
+                "fr": "Consommation du jour",
+                "de": "Tagesverbrauch",
+                "es": "Consumo del día"
+              }
+            },
+            {
+              "value": "status",
+              "label": {
+                "en": "Last update",
+                "fr": "Dernière mise à jour",
+                "de": "Letzte Aktualisierung",
+                "es": "Última actualización"
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

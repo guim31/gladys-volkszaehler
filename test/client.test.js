@@ -49,6 +49,32 @@ test('one UUID answers an object, several a list: both read as a list', async ()
   assert.equal(await c.consumption(UUIDS.s0, 1, 2), 1610);
 });
 
+test('many channels: 50 UUIDs per request at most, the answers joined', async () => {
+  const urls = [];
+  const many = Array.from(
+    { length: 120 },
+    (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+  );
+  const c = new VzClient({
+    url: BASE_URL,
+    request: async (url) => {
+      urls.push(url);
+      const uuids = new URLSearchParams(url.split('?')[1]).getAll('uuid[]');
+      return {
+        status: 200,
+        body: JSON.stringify({ version: '0.3', data: uuids.map((uuid) => ({ uuid, tuples: [] })) }),
+      };
+    },
+  });
+  const list = await c.latest(many);
+  assert.deepEqual(
+    list.map((d) => d.uuid),
+    many,
+  );
+  assert.equal(urls.length, 3);
+  assert.ok(urls.every((url) => url.length < 4000));
+});
+
 test('a group, an unknown UUID, a channel without consumption', async () => {
   const c = client(new FakeVz());
   const group = await c.entity(UUIDS.group);

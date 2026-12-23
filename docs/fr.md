@@ -20,7 +20,7 @@ API. Développée sans le matériel : vos retours sont les bienvenus dans
 
 ## Ce qu'il faut
 
-- Gladys Assistant 5.1.0 ou plus récent (5.2.0 ou plus pour l'onglet énergie).
+- Gladys Assistant 5.2.0 ou plus récent.
 - Un middleware Volkszähler joignable depuis la machine de Gladys : un
   Raspberry Pi avec l'image Volkszähler, une installation classique, ou l'image
   Docker.
@@ -101,7 +101,9 @@ compteur** :
   **consommation initiale** (à régler dans les propriétés du canal, 0 si
   inconnue) : la consommation initiale plus tout ce qui a été compté depuis la
   première valeur, toutes les 5 minutes, comme la colonne « total » de
-  l'interface.
+  l'interface. Groupé par jour comme dans l'interface, le premier jour du canal
+  n'est pas compté : un décalage constant, sans effet sur la consommation
+  calculée par Gladys.
 
 Un index électrique est un index d'énergie en kWh, que l'onglet énergie de
 Gladys transforme en consommation et en coût ; avec le canal dans **Canaux de

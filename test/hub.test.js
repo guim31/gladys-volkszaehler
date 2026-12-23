@@ -296,6 +296,24 @@ test('meter readings: the register each cycle, the totals every 5 minutes', asyn
   assert.ok(query.includes(UUIDS.s0) && query.includes(UUIDS.gas));
 });
 
+test('a failing totals query keeps the values going, and waits for its next turn', async (t) => {
+  const w = await world(t);
+  await createDevices(w);
+  w.vz.failure = 'totals';
+  w.clock.advance(5 * 60_000);
+  w.vz.set(UUIDS.cellar, 15, w.clock.now());
+  await w.hub.pollNow();
+  assert.equal(w.fake.connectionStatus.connected, true);
+  assert.equal(lastStates(w)[valueId(w.gladys, UUIDS.cellar)], 15);
+  // The last reading is kept, and the heavy query is not retried at every cycle.
+  assert.equal(lastStates(w)[totalId(w.gladys, UUIDS.s0)], 1239.62);
+  const totals = () => w.vz.requests.filter((r) => r.url.includes('from=0&')).length;
+  const count = totals();
+  w.clock.advance(30_000);
+  await w.hub.pollNow();
+  assert.equal(totals(), count);
+});
+
 test('no total computed before the device is added, then at once', async (t) => {
   const w = await world(t);
   assert.equal(w.vz.requests.filter((r) => r.url.includes('from=0')).length, 0);

@@ -29,6 +29,9 @@ export const ERROR_KINDS = Object.freeze({
 
 const TIMEOUT_MS = 15_000;
 
+// UUIDs per data request: 44 characters each in the URL.
+export const UUIDS_PER_REQUEST = 50;
+
 export class VzError extends Error {
   constructor(kind, message) {
     super(message);
@@ -141,10 +144,11 @@ export class VzClient {
           this.root = root;
           throw err;
         }
-        // Keep the most telling failure: a server that answers beats no answer.
-        if (!failure || failure.kind === ERROR_KINDS.UNREACHABLE) {
-          failure = err;
+        if (err.kind === ERROR_KINDS.UNREACHABLE) {
+          // Same host: the other path would not answer either.
+          throw err;
         }
+        failure = err;
       }
     }
     throw failure;
@@ -169,11 +173,14 @@ export class VzClient {
   }
 
   async data(uuids, query) {
-    if (uuids.length === 0) {
-      return [];
+    const list = [];
+    // A URL stays well below the 8 KB of a request line (Apache, nginx).
+    for (let at = 0; at < uuids.length; at += UUIDS_PER_REQUEST) {
+      const chunk = uuids.slice(at, at + UUIDS_PER_REQUEST);
+      const json = await this.call(`data.json?${uuidQuery(chunk)}&${query}`);
+      list.push(...asList(json.data));
     }
-    const json = await this.call(`data.json?${uuidQuery(uuids)}&${query}`);
-    return asList(json.data);
+    return list;
   }
 
   /** The last tuple of each channel (its power, temperature… at that time). */

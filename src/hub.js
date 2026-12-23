@@ -212,8 +212,12 @@ export class VzHub {
     }
     this.discoveredAt = 0;
     this.discovered = null;
-    await this.pollNow({ publish: true });
-    this.schedulePoll();
+    try {
+      await this.pollNow({ publish: true });
+    } finally {
+      // Whatever the first read did, the timer keeps reading.
+      this.schedulePoll();
+    }
   }
 
   async stop() {
@@ -347,7 +351,9 @@ export class VzHub {
     }
     this.transports.delete(device.external_id);
     if (meterSource(channel) === 'total' && !this.totals.has(channel.uuid)) {
-      // Its reading was not computed while it was not added.
+      // Its reading was not computed while it was not added. A read in
+      // progress took its list of devices before: wait for it, then read again.
+      await this.polling?.catch(() => {});
       this.totalsAt = 0;
       await this.poll().catch(() => {});
     }
@@ -467,29 +473,50 @@ export class VzHub {
     }
   }
 
-  /** The meter readings: the raw register each cycle, the totals every few minutes. */
+  /**
+   * The meter readings: the raw register each cycle, the totals every few
+   * minutes. A failure here keeps the last readings and never stops the
+   * current values (the totals of a large database may time out).
+   */
   async readMeters(client) {
     const raw = this.channels.filter((channel) => meterSource(channel) === 'raw');
-    for (const data of await client.raw(raw.map((channel) => channel.uuid))) {
-      const channel = raw.find((c) => c.uuid === String(data?.uuid).toLowerCase());
-      if (channel) {
-        this.totals.set(channel.uuid, rawReading(channel, data));
+    try {
+      for (const data of await client.raw(raw.map((channel) => channel.uuid))) {
+        const channel = raw.find((c) => c.uuid === String(data?.uuid).toLowerCase());
+        if (channel) {
+          this.totals.set(channel.uuid, rawReading(channel, data));
+        }
       }
+      this.issues.ok('registers', 'Meter registers read again');
+    } catch (err) {
+      if (!err.kind) {
+        throw err;
+      }
+      this.issues.fail('registers', 'warn', `Meter registers not read: ${err.message}`);
     }
     if (this.now() - this.totalsAt < this.timings.totalsMs) {
       return;
     }
+    // Set before the request: a failing heavy query waits for the next turn.
+    this.totalsAt = this.now();
     const created = this.createdUuids();
     const totals = this.channels.filter(
       (channel) => meterSource(channel) === 'total' && created.has(channel.uuid),
     );
-    for (const data of await client.totals(totals.map((channel) => channel.uuid))) {
-      const channel = totals.find((c) => c.uuid === String(data?.uuid).toLowerCase());
-      if (channel) {
-        this.totals.set(channel.uuid, totalReading(channel, data));
+    try {
+      for (const data of await client.totals(totals.map((channel) => channel.uuid))) {
+        const channel = totals.find((c) => c.uuid === String(data?.uuid).toLowerCase());
+        if (channel) {
+          this.totals.set(channel.uuid, totalReading(channel, data));
+        }
       }
+      this.issues.ok('totals', 'Meter totals read again');
+    } catch (err) {
+      if (!err.kind) {
+        throw err;
+      }
+      this.issues.fail('totals', 'warn', `Meter totals not read: ${err.message}`);
     }
-    this.totalsAt = this.now();
   }
 
   /** Keep the last values, fire the channels that stopped or came back, publish. */

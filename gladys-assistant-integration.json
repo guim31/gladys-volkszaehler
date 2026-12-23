@@ -10,7 +10,7 @@
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/guim31/gladys-volkszaehler:1.0.0",
-  "gladys_version": ">=5.1.0",
+  "gladys_version": ">=5.2.0",
   "cover_image": "https://raw.githubusercontent.com/guim31/gladys-volkszaehler/main/cover.png",
   "categories": ["energy"],
   "transports": ["local"],

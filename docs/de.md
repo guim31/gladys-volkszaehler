@@ -20,7 +20,7 @@ gefüllt wurden. Ohne die Hardware entwickelt: Rückmeldungen sind in
 
 ## Was du brauchst
 
-- Gladys Assistant 5.1.0 oder neuer (5.2.0 oder neuer für den Energie-Tab).
+- Gladys Assistant 5.2.0 oder neuer.
 - Eine Volkszähler-Middleware, die vom Gladys-Rechner aus erreichbar ist: ein
   Raspberry Pi mit dem Volkszähler-Image, eine klassische Installation oder das
   Docker-Image.
@@ -97,7 +97,9 @@ Die Strom-, Wärme-, Gas- und Wasserkanäle bekommen außerdem einen
 - bei einem Impuls- oder Leistungskanal nur, wenn der Kanal einen
   **Initialverbrauch** hat (in den Kanaleigenschaften einstellen, 0 wenn
   unbekannt): der Initialverbrauch plus alles, was seit dem ersten Wert gezählt
-  wurde, alle 5 Minuten, wie die Spalte „Gesamt“ des Frontends.
+  wurde, alle 5 Minuten, wie die Spalte „Gesamt“ des Frontends. Wie im
+  Frontend nach Tagen gruppiert, fehlt der erste Tag des Kanals: ein fester
+  Versatz, ohne Einfluss auf den von Gladys berechneten Verbrauch.
 
 Ein Stromzählerstand ist ein Energie-Index in kWh, den der Energie-Tab von
 Gladys in Verbrauch und Kosten umrechnet; steht der Kanal unter

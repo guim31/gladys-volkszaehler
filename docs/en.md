@@ -19,7 +19,7 @@ API. Developed without the hardware: feedback welcome on
 
 ## What you need
 
-- Gladys Assistant 5.1.0 or later (5.2.0 or later for the energy tab).
+- Gladys Assistant 5.2.0 or later.
 - A Volkszähler middleware reachable from the Gladys machine: a Raspberry Pi
   with the Volkszähler image, a classic install, or the Docker image.
 - Its channels **public**, or their UUIDs (no login: the middleware has no
@@ -92,7 +92,9 @@ The electricity, heat, gas and water channels also get a **meter reading**:
 - for a pulse or power channel, only when the channel has an **initial
   consumption** (set it in the channel properties, 0 if unknown): the initial
   consumption plus everything counted since the first value, every 5 minutes,
-  as the "total" column of the frontend.
+  as the "total" column of the frontend. Grouped by day like the frontend, the
+  first day of the channel is left out: a constant offset, without effect on
+  the consumption computed by Gladys.
 
 An electric meter reading is an energy index in kWh, which the energy tab of
 Gladys turns into consumption and cost; with the channel listed in

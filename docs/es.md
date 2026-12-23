@@ -19,8 +19,7 @@ sin el hardware: sus comentarios son bienvenidos en
 
 ## Lo que necesita
 
-- Gladys Assistant 5.1.0 o posterior (5.2.0 o posterior para la pestaña
-  energía).
+- Gladys Assistant 5.2.0 o posterior.
 - Un middleware Volkszähler accesible desde la máquina de Gladys: una Raspberry
   Pi con la imagen Volkszähler, una instalación clásica o la imagen Docker.
 - Sus canales **públicos**, o sus UUID (sin usuario: el middleware no tiene
@@ -96,7 +95,9 @@ contador**:
 - para un canal de impulsos o de potencia, solo si el canal tiene un **consumo
   inicial** (configúrelo en las propiedades del canal, 0 si no lo conoce): el
   consumo inicial más todo lo contado desde el primer valor, cada 5 minutos,
-  como la columna «total» de la interfaz.
+  como la columna «total» de la interfaz. Agrupado por día como en la
+  interfaz, el primer día del canal no se cuenta: un desfase constante, sin
+  efecto en el consumo calculado por Gladys.
 
 Una lectura eléctrica es un índice de energía en kWh, que la pestaña energía de
 Gladys convierte en consumo y coste; con el canal en **Canales de producción**,

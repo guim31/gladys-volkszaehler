@@ -38,7 +38,7 @@ A [Gladys Assistant](https://gladysassistant.com/) integration for
 
 ## Requirements
 
-- Gladys Assistant 5.1.0 or later (5.2.0 or later for the energy tab).
+- Gladys Assistant 5.2.0 or later (energy tab, production meters).
 - A Volkszähler middleware reachable from Gladys on the local network (the
   Raspberry Pi image, a classic install, or the Docker image).
 - Public channels, or their UUIDs. The middleware has no authentication.

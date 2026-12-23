@@ -284,6 +284,9 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
   `initialconsumption` est réglée, `scale × initial + consumption(from=0, tuples=1, group=day)` ; le premier
   jour est perdu par le groupement (décalage constant, sans effet sur les deltas). Requête lourde : toutes
   les 5 min et pour les appareils ajoutés seulement.
+- Échec de la requête des index (`raw`, `totals`) : on garde les derniers index et les valeurs actuelles
+  partent quand même ; `totalsAt` avancé avant la requête, pour qu'une requête lourde qui expire ne soit pas
+  relancée à chaque cycle. `data.json` découpé par 50 UUID (ligne de requête de 8 Ko d'Apache et nginx).
 - `options=consumption` sur un canal sans consommation : 400 « Channel does not supply consumption data ».
 - `from`/`to` relatifs (`today`…) sont interprétés dans le fuseau PHP du serveur : on envoie des ms
   calculées dans le fuseau du conteneur (`TZ` de Gladys).

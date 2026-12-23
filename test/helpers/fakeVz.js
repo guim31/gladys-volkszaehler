@@ -133,7 +133,8 @@ export class FakeVz {
 
   request = async (url, { method = 'GET', body } = {}) => {
     this.requests.push({ url, method, body });
-    if (this.failure === 'down' || !url.startsWith(this.url)) {
+    const totalsDown = this.failure === 'totals' && url.includes('from=0&');
+    if (this.failure === 'down' || totalsDown || !url.startsWith(this.url)) {
       const err = new TypeError('fetch failed');
       err.cause = { code: 'ECONNREFUSED' };
       throw err;

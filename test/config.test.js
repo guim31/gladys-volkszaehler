@@ -1,33 +1,68 @@
+// -----------------------------------------------------------------------------
+// The configuration as typed by the user: the address in every form it is
+// copied in, the UUIDs (channels or groups), the selects, the defaults.
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeConfig, DEFAULT_CONFIG } from '../src/config.js';
+import { DEFAULT_CONFIG, normalizeConfig, parseServerUrl, parseUuids } from '../src/config.js';
 
-test('normalizeConfig returns the defaults when called with no argument', () => {
-  assert.deepEqual(normalizeConfig(), DEFAULT_CONFIG);
+test('the address: bare host, port, frontend page or middleware', () => {
+  assert.equal(parseServerUrl('192.0.2.10'), 'http://192.0.2.10');
+  assert.equal(parseServerUrl(' vz.local:8080/ '), 'http://vz.local:8080');
+  assert.equal(parseServerUrl('http://192.0.2.10/index.html?uuid[]=abc'), 'http://192.0.2.10');
+  assert.equal(parseServerUrl('https://example.com/vz/frontend/'), 'https://example.com/vz');
+  assert.equal(
+    parseServerUrl('http://192.0.2.10/volkszaehler.org/htdocs/middleware.php'),
+    'http://192.0.2.10/volkszaehler.org/htdocs/middleware.php',
+  );
+  for (const bad of [
+    '',
+    '   ',
+    'ftp://192.0.2.10',
+    'http://user:secret@192.0.2.10',
+    'http://',
+    42,
+  ]) {
+    assert.equal(parseServerUrl(bad), null, String(bad));
+  }
 });
 
-test('normalizeConfig keeps user values over the defaults', () => {
-  const config = normalizeConfig({ latitude: 45.5, longitude: -73.6, unit: 'fahrenheit' });
-  assert.equal(config.latitude, 45.5);
-  assert.equal(config.longitude, -73.6);
-  assert.equal(config.unit, 'fahrenheit');
+test('the UUIDs: any separator and case, duplicates dropped, the rest reported', () => {
+  const a = '78bec1cc-7e55-4616-a876-52f49fecc269';
+  const b = '695112f1-ac6e-4e23-9397-74b6417bdef5';
+  assert.deepEqual(parseUuids(`${a},${b.toUpperCase()}; ${a}\n nope`), {
+    uuids: [a, b],
+    invalid: ['nope'],
+  });
+  assert.deepEqual(parseUuids(undefined), { uuids: [], invalid: [] });
 });
 
-test('normalizeConfig coerces numeric strings coming from a form', () => {
-  const config = normalizeConfig({ latitude: '48.8', longitude: '2.3', poll_frequency: '600' });
-  assert.equal(config.latitude, 48.8);
-  assert.equal(config.longitude, 2.3);
-  assert.equal(config.poll_frequency, 600);
-  assert.equal(typeof config.poll_frequency, 'number');
-});
-
-test('normalizeConfig falls back to the default for a missing numeric field', () => {
-  const config = normalizeConfig({ unit: 'celsius' });
-  assert.equal(config.poll_frequency, DEFAULT_CONFIG.poll_frequency);
-});
-
-test('GLADYS_PREFER_LOCAL defaults to true and only an explicit false disables it', () => {
-  assert.equal(normalizeConfig().GLADYS_PREFER_LOCAL, true);
-  assert.equal(normalizeConfig({ GLADYS_PREFER_LOCAL: true }).GLADYS_PREFER_LOCAL, true);
-  assert.equal(normalizeConfig({ GLADYS_PREFER_LOCAL: false }).GLADYS_PREFER_LOCAL, false);
+test('normalized configuration: defaults, selects, invalid address flagged', () => {
+  const config = normalizeConfig({});
+  assert.deepEqual(config, {
+    url: null,
+    urlInvalid: false,
+    channels: [],
+    production: [],
+    invalidUuids: [],
+    pollIntervalMs: 30_000,
+    staleAfterMs: 15 * 60_000,
+    language: 'fr',
+  });
+  assert.equal(DEFAULT_CONFIG.language, 'fr');
+  const typed = normalizeConfig({
+    url: 'ftp://x',
+    poll_interval: 10,
+    stale_after: '1440',
+    language: 'de',
+    production: 'x',
+  });
+  assert.equal(typed.urlInvalid, true);
+  assert.equal(typed.pollIntervalMs, 10_000);
+  assert.equal(typed.staleAfterMs, 1440 * 60_000);
+  assert.equal(typed.language, 'de');
+  assert.deepEqual(typed.invalidUuids, ['x']);
+  assert.equal(normalizeConfig({ poll_interval: '7', language: 'it' }).pollIntervalMs, 30_000);
+  assert.equal(normalizeConfig(null).language, 'fr');
 });

@@ -30,6 +30,13 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration reads the JSON API of the Volkszähler middleware configured in
+Gladys, on the local network, and writes to it only through the "Add a value to
+Volkszähler" scene action, to the channel it names. The middleware has no
+authentication: no secret is configured, kept or sent, and an address with
+credentials is refused. Channel UUIDs are kept by Gladys in the integration
+configuration. Nothing is stored under `/data`.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the Volkszähler middleware, vzlogger and the meters they read.

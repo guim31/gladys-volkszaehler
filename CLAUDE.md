@@ -31,16 +31,21 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+index.js                          entry point: SDK instance, shutdown, connect()
+src/app.js                        every SDK handler, registered on the hub (tests drive it too)
+src/hub.js                        the hub: discovery, timer, states, scene events, status, actions
+src/vz/client.js                  HTTP client of the middleware (root detection, error kinds)
+src/vz/model.js                   channel types (EntityDefinition.json), interpreters, readings
+src/devices.js                    channel -> Gladys device (value + meter reading features)
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/widgets.js                    dashboard widget `channels` (manifest `widgets`)
+src/texts.js                      every text sent to Gladys, four languages
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/logs.js                       one log line per failure that repeats, one at its end
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (mandatory)
+test/                             node --test, against the SDK's fake Gladys and test/helpers/fakeVz.js
+test/fixtures/volkszaehler/       answers recorded on the volkszaehler/volkszaehler image
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +264,35 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Volkszähler (propre à cette intégration)
+
+- **API** : middleware JSON sans authentification. Racine de l'image Docker
+  (`http://h:8080/channel.json`) ou `/middleware.php` d'une installation Apache ; l'image Docker répond
+  `Unknown context: 'middleware.php'` (400) sous `/middleware.php` : le client essaie l'adresse saisie puis
+  l'autre forme, et retient la première qui répond comme Volkszähler.
+- **Erreurs** : toujours `{"exception": {"message"}}` en 400. Un UUID inconnu dans `data.json?uuid[]=…` fait
+  échouer **toute** la requête : relire la liste des canaux et réessayer une fois.
+- `channel.json` ne liste que les canaux **publics** ; `group.json` liste les groupes publics sous la clé
+  `channels` ; `entity/<uuid>.json` d'un groupe donne ses enfants récursivement, privés compris.
+- `data.json?...&from=now` : cas spécial du middleware, renvoie le **dernier tuple** même s'il est ancien
+  (`from` = ligne précédente, d'où l'intervalle). Un canal vide : `tuples: []`, `from: 0`.
+- Trois interpréteurs : capteur (valeurs), impulsions (compte par ligne : **pas de ligne = pas de
+  consommation**, la puissance affichée décroît d'où `impulseValue`, jamais « arrêté »), accumulateur
+  (registre du compteur : `options=raw` donne l'index lui-même, × scale / resolution).
+- Index d'un canal à impulsions ou capteur : comme la colonne « total » du frontend, seulement si
+  `initialconsumption` est réglée, `scale × initial + consumption(from=0, tuples=1, group=day)` ; le premier
+  jour est perdu par le groupement (décalage constant, sans effet sur les deltas). Requête lourde : toutes
+  les 5 min et pour les appareils ajoutés seulement.
+- Échec de la requête des index (`raw`, `totals`) : on garde les derniers index et les valeurs actuelles
+  partent quand même ; `totalsAt` avancé avant la requête, pour qu'une requête lourde qui expire ne soit pas
+  relancée à chaque cycle. `data.json` découpé par 50 UUID (ligne de requête de 8 Ko d'Apache et nginx).
+- `options=consumption` sur un canal sans consommation : 400 « Channel does not supply consumption data ».
+- `from`/`to` relatifs (`today`…) sont interprétés dans le fuseau PHP du serveur : on envoie des ms
+  calculées dans le fuseau du conteneur (`TZ` de Gladys).
+- `energy-sensor/index` **et** `energy-sensor/energy` sont lus par le module énergie (ENERGY_INDEX_FEATURE_TYPES)
+  et facturés comme de l'électricité : la chaleur (kWh thermiques) reste en `unknown/unknown`.
+- Pour les tests réels : `mariadb:11` + `volkszaehler/volkszaehler` sur un réseau `gladys-test-*`, avec
+  `sed -i s/localhost/<db>/ /vz/etc/config.yaml && /vz/bin/doctrine orm:schema-tool:create` avant `ppm start`
+  (voir `docker-compose.yml` de l'image) ; canaux créés par `POST channel.json`, valeurs par
+  `POST data/<uuid>.json` (`ts`, `value`).

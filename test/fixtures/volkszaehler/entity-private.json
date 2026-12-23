@@ -1,0 +1,9 @@
+{
+  "version": "0.3",
+  "entity": {
+    "uuid": "ac03b4d0-21bb-4284-bbf7-489c048d9934",
+    "type": "temperature",
+    "public": false,
+    "title": "Privat"
+  }
+}

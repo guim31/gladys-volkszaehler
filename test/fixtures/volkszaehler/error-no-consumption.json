@@ -1,0 +1,8 @@
+{
+  "version": "0.3",
+  "exception": {
+    "message": "Channel does not supply consumption data",
+    "type": "Exception",
+    "code": 0
+  }
+}

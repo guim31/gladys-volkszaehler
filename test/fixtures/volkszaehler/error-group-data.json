@@ -1,0 +1,8 @@
+{
+  "version": "0.3",
+  "exception": {
+    "message": "Getting data is not supported for groups",
+    "type": "Exception",
+    "code": 0
+  }
+}

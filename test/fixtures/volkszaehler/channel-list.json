@@ -1,0 +1,73 @@
+{
+  "version": "0.3",
+  "channels": [
+    {
+      "uuid": "9813793d-ba5a-4990-8023-0fb817f51cfb",
+      "type": "power",
+      "initialconsumption": 1234.5,
+      "public": true,
+      "resolution": 1000,
+      "title": "Waermepumpe S0"
+    },
+    {
+      "uuid": "f39f7c56-92fb-4e7c-8be1-de947568efcb",
+      "type": "gas",
+      "initialconsumption": 4321,
+      "public": true,
+      "resolution": 100,
+      "title": "Gaszaehler"
+    },
+    {
+      "uuid": "78bec1cc-7e55-4616-a876-52f49fecc269",
+      "type": "electric meter",
+      "public": true,
+      "resolution": 1000,
+      "title": "Hausanschluss Bezug"
+    },
+    {
+      "uuid": "695112f1-ac6e-4e23-9397-74b6417bdef5",
+      "type": "electric meter",
+      "public": true,
+      "resolution": 1000,
+      "title": "Einspeisung"
+    },
+    {
+      "uuid": "c052fbe1-79b9-4426-ac6f-906cbd66a754",
+      "type": "powersensor",
+      "public": true,
+      "title": "Balkonkraftwerk"
+    },
+    {
+      "uuid": "48764c81-9b9b-43cf-ad01-b79d05d0be54",
+      "type": "temperature",
+      "public": true,
+      "title": "Keller"
+    },
+    {
+      "uuid": "8e588bcc-dbc6-4168-bc2d-b683e7e83eba",
+      "type": "water",
+      "public": true,
+      "resolution": 1,
+      "title": "Wasser"
+    },
+    {
+      "uuid": "098ad5cf-4a69-4d19-ac07-db1a9acaa18b",
+      "type": "humidity",
+      "public": true,
+      "title": "Keller Feuchte"
+    },
+    {
+      "uuid": "cc9b455c-0e02-466d-8c38-c6989a52b6eb",
+      "type": "universalsensor",
+      "public": true,
+      "title": "CO2 Buero",
+      "unit": "ppm"
+    },
+    {
+      "uuid": "4cdec246-5075-4e90-9b2c-f99434ab379d",
+      "type": "voltage",
+      "public": true,
+      "title": "Leer"
+    }
+  ]
+}
